@@ -63,3 +63,7 @@ Para rodar este projeto, você precisará ter instalado no seu sistema:
     python main.py
 
 Projeto desenvolvido para a disciplina de Arquitetura de Computadores.
+
+## Licença
+
+[MIT](LICENSE)
