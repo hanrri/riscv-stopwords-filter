@@ -1,69 +1,89 @@
-# ⚙️ Filtro de Stopwords: C++ vs RISC-V Assembly
+# Filtro de stopwords em C++ e RISC-V Assembly
 
-Este é um projeto prático de Arquitetura de Computadores que demonstra a filtragem de "stopwords" (palavras comuns irrelevantes para buscas, como artigos, conjunções, etc.) em um texto. 
+[![check](https://github.com/hanrri/riscv-stopwords-filter/actions/workflows/check.yml/badge.svg)](https://github.com/hanrri/riscv-stopwords-filter/actions/workflows/check.yml)
+![C++](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)
+![RISC-V](https://img.shields.io/badge/RISC--V-RV32I-283272)
+[![MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
-O grande diferencial deste projeto é a comparação direta entre uma linguagem de alto nível (**C++**) e uma de baixo nível (**Assembly RISC-V**), com uma interface gráfica amigável desenvolvida em **Python (Tkinter)** para gerenciar todo o pipeline de dados.
+O mesmo filtro de *stopwords* (artigos, preposições e conjunções que não ajudam numa busca) escrito duas vezes: em **C++** e à mão em **Assembly RISC-V**. Um pipeline em Python prepara o texto, roda as duas versões e confere se as saídas são idênticas, palavra por palavra.
 
----
+Trabalho da disciplina de Arquitetura de Computadores (Ciência da Computação, UFPI).
 
-## 🖥️ Como a Interface Funciona
+## Exemplo
 
-A interface foi pensada para ser um painel de controle passo a passo do processamento do texto:
+Entrada ([`exemplos/entrada.txt`](exemplos/entrada.txt)):
 
-1. **Entrada de Dados:** Você pode digitar o texto bruto diretamente na interface ou importar um arquivo `.txt` pronto do seu computador.
-2. **Pré-processamento:** Um script em Python varre o texto convertendo caracteres UTF-8 para ASCII puro (removendo acentuações e caracteres especiais), deixando o texto "limpo" e pronto para o processador.
-3. **Filtros de Stopwords:** Botões para executar o programa em C++ e/ou o simulador do RISC-V (via RARS). Ambos processam o texto limpo e geram seus próprios arquivos de saída.
-4. **Visualizador de Arquivos:** Uma seção dedicada para você abrir e acompanhar em tempo real as mudanças: o texto cru (*Raw*), o texto normalizado (*Clean*) e as saídas de ambas as linguagens.
-5. **Comparação/Validação Final:** Um validador que checa os arquivos de saída gerados pelo C++ e pelo RISC-V. Se a lógica do Assembly estiver perfeita, os arquivos devem ser 100% idênticos!
+```text
+O processador executa as instruções de um programa, e a memória guarda os dados que ele usa.
+```
 
----
+Saída, igual nas duas versões:
 
-## 📂 Organização do Código
+```text
+processador executa instrucoes programa memoria guarda dados ele usa
+```
 
-O projeto está modularizado para separar a interface, os scripts auxiliares, o código fonte e os compilados:
+## Pipeline
 
-* `/src/`: Contém os códigos fonte principais.
-  * `high_level_filter.cpp`: A lógica de filtragem escrita em C++.
-  * `low_level_filter.asm`: A mesma lógica escrita em Assembly RISC-V.
-* `/scripts/`: Scripts auxiliares em Python e C++.
-  * `text_normalizer.py`: Responsável por transformar UTF-8 em ASCII.
-  * `output_comparator.cpp`: Lógica que compara as saídas finais.
-* `/bin/`: Pasta que guarda os executáveis (binários) compilados do C++ para rodar na interface.
-* `/data/`: Pasta de trabalho (ignorada no Git) onde os arquivos `.txt` (input e output) são temporariamente salvos e lidos pela interface.
-* `main.py`: O código principal da Interface Gráfica em Tkinter.
-* `rars.jar`: Simulador do processador RISC-V.
+```text
+texto (UTF-8) ──▶ normalizador (Python) ──▶ texto ASCII ──┬──▶ filtro C++ ─────────┬──▶ comparador ──▶ idênticas?
+                                                          └──▶ filtro RISC-V (RARS) ┘
+```
 
----
+1. **Normalização** (`scripts/text_normalizer.py`): decompõe o texto em NFD e remove acentos e caracteres fora do ASCII. Assim o Assembly só precisa lidar com bytes de 0 a 127.
+2. **Filtro em C++** (`src/high_level_filter.cpp`): lê caractere por caractere, monta palavras alfanuméricas em minúsculas e descarta as 18 stopwords.
+3. **Filtro em RISC-V** (`src/low_level_filter.asm`): a mesma lógica, rodando no simulador [RARS](https://github.com/TheThirdOne/rars).
+4. **Comparação** (`scripts/output_comparator.cpp`): compara as duas saídas token a token e aponta a primeira diferença.
 
-## 🚀 Como Rodar na Sua Máquina
+## Como o Assembly funciona
 
-### Pré-requisitos
-Para rodar este projeto, você precisará ter instalado no seu sistema:
-* **Python 3**
-* **Tkinter** (Já vem por padrão no Windows. No Linux Ubuntu/Debian, instale com: `sudo apt-get install python3-tk`)
-* **Java** (para rodar o simulador `rars.jar`)
-* Um compilador **C++** (como `g++`) caso precise recompilar os binários para o seu sistema operacional.
+| Etapa | Como é feita |
+| --- | --- |
+| Entrada e saída | *Syscalls* do RARS: `open` (1024), `read` (63), `write` (64), `close` (57) e `exit` (10) |
+| Separar palavras | Compara cada byte com as faixas ASCII `0–9`, `A–Z` e `a–z`. Qualquer outro byte encerra a palavra |
+| Minúsculas | Soma 32 às letras de `A` a `Z` |
+| Dicionário | Tabela de ponteiros (`.word`) para as 18 strings, percorrida pela sub-rotina `verifica_sw` com comparação byte a byte |
+| Saída | As palavras mantidas são copiadas para um buffer e gravadas com uma única chamada de `write` |
 
-### Execução
-1. Faça o clone do repositório:
-   ```bash
-   git clone [https://github.com/SEU_USUARIO/riscv-stopwords-filter.git](https://github.com/SEU_USUARIO/riscv-stopwords-filter.git)
+**Limites:** os buffers têm 20 000 bytes (entrada e saída) e cada palavra pode ter até 255 caracteres.
 
-2. Entre na pasta do projeto:
-   ```bash
-    cd riscv-stopwords-filter
+## Como rodar
 
-3. (Opcional) Recompile os arquivos C++ se estiver fora de um ambiente Linux compatível:
-   ```bash
-    g++ src/high_level_filter.cpp -o bin/high_level_filter
-    g++ scripts/output_comparator.cpp -o bin/output_comparator
+Requisitos: `g++`, Python 3 com Tkinter e Java (para o `rars.jar`).
 
-4. Execute o painel gerenciador:
-   ```bash
-    python main.py
+```bash
+git clone https://github.com/hanrri/riscv-stopwords-filter.git
+cd riscv-stopwords-filter
+make check   # roda o pipeline com o texto de exemplo e compara as saídas
+make run     # abre a interface gráfica
+```
 
-Projeto desenvolvido para a disciplina de Arquitetura de Computadores.
+Para testar outro texto sem a interface: `make check ENTRADA=meu_texto.txt`.
+
+No Debian/Ubuntu, o Tkinter vem no pacote `python3-tk`.
+
+### Interface gráfica
+
+A interface em Tkinter (`main.py`) segue as mesmas etapas: digitar ou importar o texto, normalizar, rodar cada filtro, abrir os arquivos intermediários e comparar as saídas. Os arquivos de trabalho ficam em `data/`, fora do Git.
+
+## Estrutura
+
+```text
+.
+├── src/
+│   ├── high_level_filter.cpp   filtro em C++
+│   └── low_level_filter.asm    filtro em RISC-V
+├── scripts/
+│   ├── text_normalizer.py      UTF-8 → ASCII
+│   └── output_comparator.cpp   comparação das saídas
+├── exemplos/entrada.txt        texto de exemplo
+├── main.py                     interface gráfica
+├── rars.jar                    simulador RARS
+└── Makefile
+```
+
+O GitHub Actions roda `make check` a cada push.
 
 ## Licença
 
-[MIT](LICENSE)
+[MIT](LICENSE). O `rars.jar` é o simulador [RARS](https://github.com/TheThirdOne/rars), distribuído sob a própria licença MIT, incluída dentro do arquivo `.jar`.

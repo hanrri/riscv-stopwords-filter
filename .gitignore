@@ -1,4 +1,5 @@
 __pycache__/
 *.pyc
-
-/data/*.txt
+bin/
+data/
+.vscode/

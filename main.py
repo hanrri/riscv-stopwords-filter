@@ -3,6 +3,7 @@ from tkinter import filedialog, messagebox, scrolledtext
 import subprocess
 import os
 import shutil
+import sys
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -14,7 +15,9 @@ INPUT_RAW = os.path.join(DATA_DIR, "input_raw.txt")
 INPUT_CLEAN = os.path.join(DATA_DIR, "input_clean.txt")
 OUTPUT_CPP = os.path.join(DATA_DIR, "output_cpp.txt")
 OUTPUT_RISCV = os.path.join(DATA_DIR, "output_riscv.txt")
-RARS_PATH = os.path.join(BASE_DIR, "rars.jar") 
+RARS_PATH = os.path.join(BASE_DIR, "rars.jar")
+
+os.makedirs(DATA_DIR, exist_ok=True)
 
 def escrever_texto():
     janela_texto = tk.Toplevel(root)
@@ -48,13 +51,22 @@ def selecionar_arquivo():
 def rodar_preprocessamento():
     script_path = os.path.join(SCRIPTS_DIR, "text_normalizer.py")
     try:
-        subprocess.run(["python", script_path], cwd=BASE_DIR, check=True)
+        subprocess.run([sys.executable, script_path], cwd=BASE_DIR, check=True)
         messagebox.showinfo("Sucesso", "Pré-processamento concluído!")
     except Exception as e:
         messagebox.showerror("Erro", f"Erro: {e}")
 
+def binario(nome):
+    caminho = os.path.join(BIN_DIR, nome)
+    if not os.path.exists(caminho):
+        messagebox.showerror("Erro", f"{nome} não foi compilado. Rode `make` na pasta do projeto.")
+        return None
+    return caminho
+
 def rodar_filtro_cpp():
-    exe_path = os.path.join(BIN_DIR, "high_level_filter")
+    exe_path = binario("high_level_filter")
+    if exe_path is None:
+        return
     try:
         subprocess.run([exe_path], cwd=BASE_DIR, check=True)
         messagebox.showinfo("Sucesso", "Filtro C++ executado!")
@@ -73,10 +85,17 @@ def abrir_txt(caminho):
     if not os.path.exists(caminho):
         messagebox.showwarning("Aviso", "Arquivo não encontrado!")
         return
-    subprocess.run(["xdg-open", caminho], cwd=BASE_DIR)
+    if sys.platform.startswith("win"):
+        os.startfile(caminho)
+    elif sys.platform == "darwin":
+        subprocess.run(["open", caminho])
+    else:
+        subprocess.run(["xdg-open", caminho])
 
 def rodar_comparacao():
-    exe_path = os.path.join(BIN_DIR, "output_comparator")
+    exe_path = binario("output_comparator")
+    if exe_path is None:
+        return
     try:
         resultado = subprocess.run([exe_path], cwd=BASE_DIR, capture_output=True, text=True, check=True)
         messagebox.showinfo("Resultado", resultado.stdout)

@@ -1,0 +1,3 @@
+O processador executa as instruções de um programa, e a memória guarda os dados que ele usa.
+Um compilador traduz o código para a linguagem da máquina, mas o Assembly é escrito à mão!
+Por isso, comparar as duas versões em C++ e em RISC-V mostra o que o compilador faz por nós.
